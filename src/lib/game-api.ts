@@ -2324,6 +2324,47 @@ export async function hostSetScore(playerId: string, score: number) {
   if (error) throw error
 }
 
+/**
+ * What Final Jeopardy did to a player's score under a given ruling.
+ *
+ * Mirrors startFinalReveal: right pays the wager, wrong costs it, and a blank
+ * answer ruled wrong costs nothing.
+ */
+function finalSwing(correct: boolean, wager: number, answered: boolean): number {
+  if (correct) return wager
+  return answered ? -wager : 0
+}
+
+/**
+ * Overturn (or confirm) the Final Jeopardy ruling for one player.
+ *
+ * The automatic judge is a string match, and Final is the one clue where a
+ * bad call decides the whole game — a misspelling it refused, a too-generous
+ * match it let through. Whoever is running the screen gets to rule. The score
+ * moves by the difference between the two rulings, so flipping back and forth
+ * always lands on the same totals and never stacks.
+ */
+export async function hostSetFinalRuling(playerId: string, correct: boolean) {
+  const { data: p } = await supabase
+    .from('players')
+    .select('score, final_wager, final_answer, final_correct')
+    .eq('id', playerId)
+    .single()
+  if (!p) return
+  if (p.final_correct === correct) return
+
+  const wager = p.final_wager || 0
+  const answered = !!(p.final_answer || '').trim()
+  const applied = p.final_correct == null ? 0 : finalSwing(p.final_correct, wager, answered)
+  const next = finalSwing(correct, wager, answered)
+
+  const { error } = await supabase
+    .from('players')
+    .update({ final_correct: correct, score: p.score - applied + next })
+    .eq('id', playerId)
+  if (error) throw error
+}
+
 /** Manual score nudge — the host always gets the last word. */
 export async function hostAdjustScore(playerId: string, delta: number) {
   const { data: player } = await supabase

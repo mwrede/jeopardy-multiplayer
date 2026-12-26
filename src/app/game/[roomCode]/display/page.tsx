@@ -32,6 +32,7 @@ import { CLUE_INTRO_MS, buzzOpenDelayMs } from '@/lib/clue-timing'
 import { AnimatedClueReveal } from '@/components/AnimatedClueReveal'
 import { JoinQr } from '@/components/JoinQr'
 import { ClueAttempts } from '@/components/ClueAttempts'
+import { HostScoreControls, AdjustScoresToggle } from '@/components/HostScoreControls'
 import { finalAnswerMs, type Player } from '@/types/game'
 import { playCorrectSound, playWrongSound, playTimeUpSound, playDailyDoubleSound, playBuzzSound, playTickSound, playSelectSound } from '@/lib/sounds'
 
@@ -332,6 +333,10 @@ export default function DisplayPage() {
       if (roundEndRef.current) clearTimeout(roundEndRef.current)
     }
   }, [game?.phase, game?.id])
+
+  // Score corrections on the end screens. Off until the person at the laptop
+  // asks, so the room sees a clean results screen by default.
+  const [adjustingScores, setAdjustingScores] = useState(false)
 
   // Auto-transition: final_category → final_wager after 5 seconds
   const finalCatRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -647,12 +652,13 @@ export default function DisplayPage() {
             .map((p) => (
               <div
                 key={p.id}
-                className={`flex items-center justify-between px-8 py-5 rounded-2xl ${
+                className={`px-8 py-5 rounded-2xl ${
                   p.final_correct
                     ? 'bg-green-600/10 border border-green-500/50'
                     : 'bg-red-600/10 border border-red-500/50'
                 }`}
               >
+                <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xl font-bold text-white">{p.name}</p>
                   <p className="text-sm text-gray-400 mt-1">
@@ -668,8 +674,14 @@ export default function DisplayPage() {
                     {p.final_correct ? '✓ Correct' : '✗ Wrong'}
                   </p>
                 </div>
+                </div>
+                {adjustingScores && <HostScoreControls player={p} showRuling />}
               </div>
             ))}
+        </div>
+
+        <div className="mt-8">
+          <AdjustScoresToggle on={adjustingScores} onToggle={() => setAdjustingScores((v) => !v)} />
         </div>
       </div>
     )
@@ -1101,7 +1113,7 @@ export default function DisplayPage() {
               .map((p, i) => (
                 <div
                   key={p.id}
-                  className={`flex items-center justify-between px-8 py-6 rounded-2xl transition-all ${
+                  className={`px-8 py-6 rounded-2xl transition-all ${
                     i === 0
                       ? 'bg-jeopardy-gold/20 border-2 border-jeopardy-gold scale-105'
                       : i === 1
@@ -1109,6 +1121,7 @@ export default function DisplayPage() {
                         : 'bg-white/5'
                   }`}
                 >
+                  <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
                     <span className="text-4xl">
                       {i === 0 ? '\u{1F3C6}' : i === 1 ? '\u{1F948}' : i === 2 ? '\u{1F949}' : `${i + 1}.`}
@@ -1118,6 +1131,10 @@ export default function DisplayPage() {
                   <span className={`text-3xl font-bold ${p.score < 0 ? 'text-red-400' : 'text-jeopardy-gold'}`}>
                     ${p.score.toLocaleString()}
                   </span>
+                  </div>
+                  {adjustingScores && (
+                    <HostScoreControls player={p} showRuling={p.final_correct != null} />
+                  )}
                 </div>
               ))}
           </div>
@@ -1128,12 +1145,15 @@ export default function DisplayPage() {
             <BuzzReport gameId={game.id} players={players} variant="tv" />
           </div>
 
-          <a
-            href="/host"
-            className="btn-primary px-12 py-5 text-xl"
-          >
-            New Game
-          </a>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <a
+              href="/host"
+              className="btn-primary px-12 py-5 text-xl"
+            >
+              New Game
+            </a>
+            <AdjustScoresToggle on={adjustingScores} onToggle={() => setAdjustingScores((v) => !v)} />
+          </div>
         </div>
       )}
     </div>

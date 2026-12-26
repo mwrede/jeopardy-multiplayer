@@ -110,6 +110,22 @@ export const FINAL_WAGER_MS = 60000
 export const FINAL_ANSWER_MS = 60000
 
 /**
+ * PARTY MODE GETS LONGER CLOCKS.
+ *
+ * With the board on a TV, the clue is across the room and the answer is typed
+ * on a phone: people read it off the screen, talk it over, look down, and
+ * type. A minute kept running out on rooms that were still mid-thought. On
+ * your own device the clue is under your thumbs and a minute is plenty, so
+ * the other modes keep it.
+ *
+ * Still only ceilings — both phases end as soon as everyone has locked in.
+ */
+export const PARTY_FINAL_WAGER_MS = 90000
+export const PARTY_FINAL_ANSWER_MS = 120000
+
+const isParty = (settings?: Partial<GameSettings> | null) => settings?.gameMode === 'party'
+
+/**
  * The wager clock for a game, never shorter than the current floor.
  *
  * `Math.max` rather than a plain fallback because these durations have never
@@ -120,12 +136,14 @@ export const FINAL_ANSWER_MS = 60000
  * 30 seconds. A game that somehow asks for longer still gets longer.
  */
 export function finalWagerMs(settings?: Partial<GameSettings> | null): number {
-  return Math.max(FINAL_WAGER_MS, settings?.final_wager_ms ?? 0)
+  const floor = isParty(settings) ? PARTY_FINAL_WAGER_MS : FINAL_WAGER_MS
+  return Math.max(floor, settings?.final_wager_ms ?? 0)
 }
 
 /** The answer clock for a game, never shorter than the current floor. */
 export function finalAnswerMs(settings?: Partial<GameSettings> | null): number {
-  return Math.max(FINAL_ANSWER_MS, settings?.final_answer_ms ?? 0)
+  const floor = isParty(settings) ? PARTY_FINAL_ANSWER_MS : FINAL_ANSWER_MS
+  return Math.max(floor, settings?.final_answer_ms ?? 0)
 }
 
 export const GAME_LENGTH_CONFIG: Record<GameLength, {
